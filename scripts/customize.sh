@@ -136,6 +136,13 @@ if [ -d "./feeds/pon_drivers" ] && [ -f "$TOP_DIR/patches/10-pon-drivers-multica
     ./scripts/feeds install -p pon_drivers -f || true
 fi
 
+if [ -d "./feeds/pon_drivers" ] && [ -f "$TOP_DIR/patches/13-pon-drivers-reject-unsupported-modes.patch" ]; then
+    if ! grep -q "is not supported by this driver build" "./feeds/pon_drivers/airoha-xpon/src/airoha-xpon-mode.c" 2>/dev/null; then
+        apply_feed_patch "feeds/pon_drivers" "$TOP_DIR/patches/13-pon-drivers-reject-unsupported-modes.patch" "reject unsupported GPON and unstable AN7581 epon-1g modes in pon_drivers"
+    fi
+    ./scripts/feeds install -p pon_drivers -f || true
+fi
+
 if [ -d "./feeds/pon_userspace" ] && [ -f "$TOP_DIR/patches/02-pon-userspace-loid-padding-wire-view.patch" ]; then
     apply_feed_patch "feeds/pon_userspace" "$TOP_DIR/patches/02-pon-userspace-loid-padding-wire-view.patch" "LOID padding & wire byte preview patch to pon_userspace"
     ./scripts/feeds install -p pon_userspace -f || true

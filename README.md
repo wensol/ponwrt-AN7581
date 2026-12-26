@@ -9,9 +9,9 @@
 [![License](https://img.shields.io/badge/License-GPL--2.0-orange?style=flat-square)](LICENSE)
 
 > [!IMPORTANT]
-> **项目定位与测试范围声明**
+> **项目定位、测试范围与 PON 制式声明**
 > 本项目基于上游 [pbs05/ponwrt](https://github.com/pbs05/ponwrt)（当前同步至 `22ef18f9` / ImmortalWrt / Linux `6.18.67`，已保留与上游共同 Git 历史以便持续追踪同步）定制增强。**所有调优与固件主要围绕 FiberHome HG5585F-CT（电信版）实机编译、调优与验证；其余 15 款 AN7581 PON 型号由多机型配置同批打包提供，均无实机测试。**
-> 刷机前请务必自行备份原厂分区、Wi-Fi 校准（EEPROM）以及 PON / 宽带认证配置。
+> **PON 制式支持**：受上游 `pbs05/openwrt-pon-drivers` 驱动实现范围限制，当前仅支持 **XG-PON / XGS-PON / 10G-EPON（`epon-10g-1g`、`epon-10g-10g`）**，**暂不支持普通 GPON（2.5G/1.25G）与 1G-EPON（`epon-1g`）**。刷机前请务必确认宽带线路制式，并自行备份原厂分区、Wi-Fi 校准（EEPROM）以及 PON / 宽带认证配置。
 
 以下列出当前支持的全部 AN7581 型号，以及本仓库相对上游 `pbs05/ponwrt`（`22ef18f9`）的**所有差异**。
 
@@ -59,7 +59,7 @@
 | **内核配置与板级/DTS** | 默认 `aes-generic`，无 BTF/KPROBES/WATCHDOG_SYSFS | 开启 ARM64 NEON 位切片 AES（剔除 EIP-93）、`DEBUG_INFO_BTF`/`KPROBES`/`BPF_EVENTS`、`WATCHDOG_SYSFS`、`procd` 28s 看门狗对齐、`07_an7581_bsp_wifi_mac`、DTS/LED 补强、`kmod-regulator-userspace-consumer` |
 | **Wi-Fi (`mt76`) 与 `firewall4`** | 上游 `mt76` 未解除 SER 后 NPU `retired`；`fw4` 无 Honk 门控/TUN 排除/硬卸载加固 | 新增 `mt76` `137`/`138`（SER 恢复与 `PS_SYNC v2`）；`firewall4` `001–006` + `55-fw4-offload-check` / `50-fw4-bridge-reload` / `55-fw4-pppoe-reload` 热插拔护栏 |
 | **中断亲和与网络/内存调优** | 上游 `airoha-irq-affinity` + `ponwrt-net-tune` | `99-custom-settings` 统一禁用上游两脚本，改由 `ponwrt-net-tuning.sh` + `mt7916-cpu-affinity.sh` 接管：全 bank 4 核零撞核隔离、`eth0 rx off`、`pon0 gro off`、按内存分档缓冲（`256M→2M / 512M→4M / 1G+→8M`）、`hostapd` OOM 保护、SoC `performance` 满频 |
-| **PON 链路自愈与 IPTV 1302** | 无 XG-PON `O5` 自愈、无硬件组播门控与多厂商 OLT 补丁 | 12 个浮动 Feed 补丁（`patches/01–12`，含 O5 测距 ACK 修复、硬件组播 GEM 门控 `auto`、华为 OMCI 扩展与 IPTV QoS）+ `airoha-pond`/`airoha-pon-debug`/PON 诊断页 + `br-iptv` & `rtp2httpd` |
+| **PON 链路自愈与 IPTV 1302** | 无 XG-PON `O5` 自愈、无硬件组播门控与多厂商 OLT 补丁 | 13 个浮动 Feed 补丁（`patches/01–13`，含 O5 测距 ACK 修复、硬件组播 GEM 门控 `auto`、华为 OMCI 扩展、IPTV QoS 与不支持模式防误切拦截）+ `airoha-pond`/`airoha-pon-debug`/PON 诊断页 + `br-iptv` & `rtp2httpd` |
 | **透明代理与 512MB 内存工程** | 无 Honk / Lucky | 原生集成 `honk` + `luci-app-honk` + `honk-ppe-gate.sh` + `sb/sb-bonk/sb-honk`（cgroup `high=max / max=288M` + jemalloc `narenas:1,tcache_max:4096`）、`lucky` + `luci-app-lucky`、`ddns-scripts-cloudflare`、`zram-swap`、停空转 `ttyd`、删 `ovpn`/精简预装 `tailscale` |
 | **LuCI 主题与硬件观测** | 默认 Bootstrap，缺三温/分核 CPU/NPU 看板 | 自动追踪最新 **MaoFan（猫点饭）** Release（当前 `v1.3.2`）并设为默认 + **Vantage** & **Footstrap** + **[Enceka/luci-app-airoha-npu](https://github.com/Enceka/luci-app-airoha-npu) v1.4.0**（中文硬件卸载驾驶舱与 CPU 调频）+ `/sbin/tempinfo`（三温）+ `/sbin/cpuusage`（4 核实时） |
 | **CI/CD 流水线** | 官方按目标构建 | `build-zn504.yml` 单次全量产出 16 款 AN7581 PON 机型 + `.ccache`/`host*`/`tool*` 三合一缓存轮转 + Rust `download-ci-llvm=false` & `AArch64;X86` 裁剪（冷编提速 ~75%） |
@@ -100,8 +100,8 @@
   * 对白名单机型（含 `hg5585f-*`、`hg5385f-*`、`zn515xg-d`、`hm2004-du`）实施全 bank `airoha_eth.0~3`/`4~7` 与 `mt7915e`/NPU/PON 4 核零撞核隔离，并对 `phy1-ap0` 精准启用 `rps_cpus=3`；
   * 按整机内存自动分档缩放 Socket/TCP 缓冲（`256MB → 2MB`、`512MB → 4MB`、`1GB+ → 8MB`），配合 `99-ponwrt-optimized.conf`（`bbr + fq_codel`、`vm.swappiness=10`、`netdev_max_backlog=4096`、`nf_conntrack_max=32768`、`nf_conntrack_tcp_be_liberal=1`）、`eth0 rx off`、`pon0 gro off`、`hostapd` `oom_score_adj=-500`、SSDP/WSD 组播 `NOTRACK`、禁用 `br-lan` IGMP Snooping 保护 mDNS/HomeKit、局域网 NTP 重定向与 `30-sidestore.nft`。
 
-### 5. PON 链路自愈、OLT 兼容与 IPTV 1302 根治（`patches/01–12`）
-* **`patches/01–12`（通过 `scripts/customize.sh` 的 `apply_feed_patch` 容错应用）**：
+### 5. PON 链路自愈、OLT 兼容与 IPTV 1302 根治（`patches/01–13`）
+* **`patches/01–13`（通过 `scripts/customize.sh` 的 `apply_feed_patch` 容错应用）**：
   * `01`：EN7572 EPON 激光冷启动采样防抖保护；
   * `02`：LuCI 支持切换 24 字节 LOID 补零方向并直显 16 进制 Wire Bytes；
   * `03`：IPTV Error 1302 根治——强制组播口关闭 MAC 学习（`learning=0` + `isolate=1`）并锁定上游 BNG 静态 FDB，防止单线复用下组播翻转覆盖业务表项；
@@ -113,7 +113,8 @@
   * `09`：XG-PON `O5` 稳态测距 ACK 修复，根治上游 O5 误触发 Deactivate 掉线回归；
   * `10`：硬件组播 GEM 接收门控（`multicast_gem_rx`，默认 `auto` 并通过 `netdev_walk_all_upper_dev_rcu()` 自动感知上层 `br-iptv` + `rtp2httpd` 活跃组播，无组播播放时硬件级关闭组播帧接收降噪）；
   * `11`：华为 OLT 扩展 OMCI Create 与 PM ME 兼容补强；
-  * `12`：`luci-app-iptv` 硬件组播门控开关与 IPTV QoS 增强。
+  * `12`：`luci-app-iptv` 硬件组播门控开关与 IPTV QoS 增强；
+  * `13`：在 `airoha-xpon` 模式切换入口直接拒绝未实现的 `gpon` 与 AN7581 上会触发重启的 `epon-1g`（返回 `-EOPNOTSUPP`），防止误切引发整机复位。
 * **PON 运维与 IPTV 代理**：新增 `airoha-pond`、`/usr/libexec/airoha-pon-debug`、PON 诊断 LuCI 页面（`view/pon/diagnostics.js`）、`/usr/sbin/backup-fiberhome-pon.sh` & `restore-fiberhome-pon.sh`、`/etc/sysupgrade.conf` 白名单（保护 `/etc/config/pon`、Honk 等配置升级不丢失）；预置 `br-iptv`（`pon0.45` + `pon0.50`）与 `rtp2httpd`（监听 `4022`、4MB UDP 缓冲、内置 `/www/iptv.m3u` 并由 `95-iptv-m3u-ip` 随 LAN IP 自动同步）。
 
 ### 6. 透明代理、内网穿透与 512MB 内存工程

@@ -9,9 +9,9 @@
 [![License](https://img.shields.io/badge/License-GPL--2.0-orange?style=flat-square)](LICENSE)
 
 > [!IMPORTANT]
-> **Scope & Testing Notice**
-> This repository is an enhanced downstream build of [pbs05/ponwrt](https://github.com/pbs05/ponwrt) (ImmortalWrt / Linux `6.18`). **All tuning and runtime verification are primarily based on FiberHome HG5585F-CT; the other 11 AN7581 PON models are built in the same multi-profile batch without hardware testing.**
-> Back up stock partitions, Wi-Fi EEPROM calibration, and PON/PPPoE credentials before flashing.
+> **Scope, Testing & Supported PON Modes Notice**
+> This repository is an enhanced downstream build of [pbs05/ponwrt](https://github.com/pbs05/ponwrt) (ImmortalWrt / Linux `6.18`). **All tuning and runtime verification are primarily based on FiberHome HG5585F-CT; the other AN7581 PON models are built in the same multi-profile batch without hardware testing.**
+> **Supported PON Line Modes**: Limited by upstream `pbs05/openwrt-pon-drivers`, only **XG-PON, XGS-PON, and 10G-EPON (`epon-10g-1g`, `epon-10g-10g`)** are supported. **GPON (2.5G/1.25G) and 1G-EPON (`epon-1g`) are not supported yet** (and are rejected at mode-set time via `patches/13` to prevent `epon-1g` reboot on AN7581). Back up stock partitions, Wi-Fi EEPROM calibration, and PON/PPPoE credentials before flashing.
 
 The sections below highlight only the supported models and differences from upstream `pbs05/ponwrt`.
 
