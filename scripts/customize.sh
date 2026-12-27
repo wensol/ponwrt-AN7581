@@ -149,6 +149,20 @@ if [ -d "./feeds/pon_drivers" ] && [ -f "$TOP_DIR/patches/13-pon-drivers-reject-
     ./scripts/feeds install -p pon_drivers -f || true
 fi
 
+if [ -d "./feeds/pon_drivers" ] && [ -f "$TOP_DIR/patches/15-pon-drivers-epon-silent-discovery-recovery.patch" ]; then
+    if ! grep -q "silent_reset_threshold" "./feeds/pon_drivers/airoha-xpon/src/airoha-xpon-epon.c" 2>/dev/null; then
+        apply_feed_patch "feeds/pon_drivers" "$TOP_DIR/patches/15-pon-drivers-epon-silent-discovery-recovery.patch" "10G-EPON silent discovery burst recovery patch (upstream pon-drivers PR #23)"
+    fi
+    ./scripts/feeds install -p pon_drivers -f || true
+fi
+
+if [ -d "./feeds/pon_drivers" ] && [ -f "$TOP_DIR/patches/16-pon-drivers-en7572-calibrated-bob-fallback.patch" ]; then
+    if ! grep -q "en7572_calibrated_base" "./feeds/pon_drivers/airoha-pon-frontends/src/airoha-en7572.c" 2>/dev/null; then
+        apply_feed_patch "feeds/pon_drivers" "$TOP_DIR/patches/16-pon-drivers-en7572-calibrated-bob-fallback.patch" "EN7572 calibrated BOB profile fallback & empty-table overdrive guard (upstream PR #7/#5)"
+    fi
+    ./scripts/feeds install -p pon_drivers -f || true
+fi
+
 if [ -d "./feeds/pon_userspace" ] && [ -f "$TOP_DIR/patches/02-pon-userspace-loid-padding-wire-view.patch" ]; then
     apply_feed_patch "feeds/pon_userspace" "$TOP_DIR/patches/02-pon-userspace-loid-padding-wire-view.patch" "LOID padding & wire byte preview patch to pon_userspace"
     ./scripts/feeds install -p pon_userspace -f || true

@@ -2238,7 +2238,7 @@ index 24a5b8b..8cb184f 100644
          class_id: CLASS_ENHANCED_FEC_PM_HISTORY_DATA,
          name: "Enhanced FEC PM history data",
 diff --git a/airoha-pon-daemons/src/src/omci/security.rs b/airoha-pon-daemons/src/src/omci/security.rs
-index 2927694..ee4b580 100644
+index 2927694..182bff5 100644
 --- a/airoha-pon-daemons/src/src/omci/security.rs
 +++ b/airoha-pon-daemons/src/src/omci/security.rs
 @@ -1,6 +1,6 @@
@@ -2249,7 +2249,7 @@ index 2927694..ee4b580 100644
  
  use std::fs::File;
  use std::io::{self, Read};
-@@ -8,23 +8,193 @@ use std::io::{self, Read};
+@@ -8,23 +8,202 @@ use std::io::{self, Read};
  use aes::Aes128;
  use cmac::{Cmac, Mac};
  
@@ -2323,11 +2323,20 @@ index 2927694..ee4b580 100644
 +    olt_vendor_id: &str,
 +) -> (ChallengeRowMode, EnhancedCrypto) {
 +    let cap = parse_olt_crypto_caps(attr1);
-+    if (cap & 0x02) != 0 && ((cap & 0x01) == 0 || olt_vendor_id.eq_ignore_ascii_case("HWTC")) {
-+        return (ChallengeRowMode::Itu16, EnhancedCrypto::HmacSha256);
-+    }
 +    if olt_vendor_id.eq_ignore_ascii_case("ZTEG") {
++        if (cap & 0x02) != 0 && (cap & 0x01) == 0 {
++            return (ChallengeRowMode::Itu16, EnhancedCrypto::HmacSha256);
++        }
 +        return (ChallengeRowMode::Zte17, EnhancedCrypto::AesCmac128);
++    }
++    /*
++     * ITU-T G.988 §9.13.11 selects the strongest mutually supported algorithm.
++     * Huawei MA5800 OLTs advertise 0x03 (AES-CMAC-128 | HMAC-SHA-256) and run
++     * ME 332 Step 1 before writing OLT-G (class 131), so olt_vendor_id is still
++     * empty here. Prefer HMAC-SHA-256 whenever bit 2 (0x02) is advertised.
++     */
++    if (cap & 0x02) != 0 {
++        return (ChallengeRowMode::Itu16, EnhancedCrypto::HmacSha256);
 +    }
 +    (ChallengeRowMode::Itu16, EnhancedCrypto::AesCmac128)
 +}
@@ -2448,7 +2457,7 @@ index 2927694..ee4b580 100644
  pub fn fill_random(bytes: &mut [u8]) -> io::Result<()> {
      File::open("/dev/urandom")?.read_exact(bytes)
  }
-@@ -32,67 +202,115 @@ pub fn fill_random(bytes: &mut [u8]) -> io::Result<()> {
+@@ -32,67 +211,115 @@ pub fn fill_random(bytes: &mut [u8]) -> io::Result<()> {
  pub fn onu_random_challenge(olt_challenge: &[u8; 16], random: &[u8; 16]) -> [u8; 16] {
      let mut challenge = [0u8; 16];
      for index in 0..challenge.len() {
@@ -2587,7 +2596,7 @@ index 2927694..ee4b580 100644
  }
  
  fn append_challenges(output: &mut Vec<u8>, challenges: &[[u8; 16]]) {
-@@ -123,8 +341,165 @@ mod tests {
+@@ -123,8 +350,178 @@ mod tests {
          );
      }
  
@@ -2669,14 +2678,27 @@ index 2927694..ee4b580 100644
 +            select_crypto_and_mode(&attr1_cmac, "HWTC"),
 +            (ChallengeRowMode::Itu16, EnhancedCrypto::AesCmac128)
 +        );
++        assert_eq!(
++            select_crypto_and_mode(&attr1_cmac, ""),
++            (ChallengeRowMode::Itu16, EnhancedCrypto::AesCmac128)
++        );
 +        let mut attr1_both = [0u8; 16];
 +        attr1_both[15] = 0x03;
 +        assert_eq!(
 +            select_crypto_and_mode(&attr1_both, "HWTC"),
 +            (ChallengeRowMode::Itu16, EnhancedCrypto::HmacSha256)
 +        );
++        /* Huawei OLTs run ME 332 Step 1 before setting OLT-G (131), so vendor is empty. */
++        assert_eq!(
++            select_crypto_and_mode(&attr1_both, ""),
++            (ChallengeRowMode::Itu16, EnhancedCrypto::HmacSha256)
++        );
 +        assert_eq!(
 +            select_crypto_and_mode(&attr1_cmac, "ZTEG"),
++            (ChallengeRowMode::Zte17, EnhancedCrypto::AesCmac128)
++        );
++        assert_eq!(
++            select_crypto_and_mode(&attr1_both, "ZTEG"),
 +            (ChallengeRowMode::Zte17, EnhancedCrypto::AesCmac128)
 +        );
 +    }
