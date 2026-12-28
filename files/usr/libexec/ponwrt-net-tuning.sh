@@ -171,14 +171,14 @@ if grep -qsw memory /sys/fs/cgroup/cgroup.controllers 2>/dev/null; then
         echo +memory > /sys/fs/cgroup/services/tailscale/cgroup.subtree_control 2>/dev/null || true
     fi
 fi
-# 若 tailscaled 正在运行，施加软内存高水位 (40MiB) 并取消激进硬杀限制，兼顾低占用与远程接入稳定性
+# 若 tailscaled 正在运行，取消低水位 memory.high 限流抖动，改用 96MiB 硬保险丝（常规占用由 GOMEMLIMIT=24MiB 温和控制）
 if pgrep -x tailscaled >/dev/null 2>&1; then
     if [ -d /sys/fs/cgroup/services/tailscale ]; then
-        echo 41943040 > /sys/fs/cgroup/services/tailscale/memory.high 2>/dev/null || true
-        echo max > /sys/fs/cgroup/services/tailscale/memory.max 2>/dev/null || true
+        echo max > /sys/fs/cgroup/services/tailscale/memory.high 2>/dev/null || true
+        echo 100663296 > /sys/fs/cgroup/services/tailscale/memory.max 2>/dev/null || true
         if [ -d /sys/fs/cgroup/services/tailscale/instance1 ]; then
-            echo 41943040 > /sys/fs/cgroup/services/tailscale/instance1/memory.high 2>/dev/null || true
-            echo max > /sys/fs/cgroup/services/tailscale/instance1/memory.max 2>/dev/null || true
+            echo max > /sys/fs/cgroup/services/tailscale/instance1/memory.high 2>/dev/null || true
+            echo 100663296 > /sys/fs/cgroup/services/tailscale/instance1/memory.max 2>/dev/null || true
         fi
     fi
     tailscale set --accept-routes=false 2>/dev/null || true
