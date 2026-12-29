@@ -136,6 +136,12 @@ jobs:
             printf 'CONFIG_DEVEL=y\nCONFIG_CCACHE=y\n' >> .config
           fi
           make defconfig
+          for package in kmod-usb-printer kmod-fs-ksmbd; do
+            if ! grep -qx "CONFIG_PACKAGE_${package}=y" .config; then
+              echo "::error::CONFIG_PACKAGE_${package} was removed by make defconfig"
+              exit 1
+            fi
+          done
 
       - name: Download package sources
         run: make download -j"$(nproc)"
